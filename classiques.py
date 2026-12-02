@@ -1,9 +1,3 @@
-"""César et substitution, écrits à la main (partie Personne A).
-
-Aucune fonction toute faite de chiffrement : seulement ord/chr, des boucles
-et de l'arithmétique modulo 26. Conventions : majuscules A-Z, sans espaces.
-"""
-
 import math
 
 ALPHABET = "ABCDEFGHIJKLMNOPQRSTUVWXYZ"

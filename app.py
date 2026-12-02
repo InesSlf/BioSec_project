@@ -1,5 +1,3 @@
-"""CRYPTA — poste de chiffrement (Streamlit).  streamlit run app.py"""
-
 import math
 
 import streamlit as st
@@ -11,6 +9,7 @@ from classiques import (
 )
 from transposition import chiffrer_transposition, dechiffrer_transposition, ordre_colonnes, completer
 from challenge import dechiffrer_couches, NOMS
+from vigenere import vigenere_chiffrer, vigenere_dechiffrer, casser_vigenere
 
 st.set_page_config(page_title="CRYPTA", page_icon="📟", layout="centered")
 
@@ -171,7 +170,7 @@ def grille(clair: str, mot_cle: str) -> str:
     return f'<table class="grille">{html}</table>'
 
 
-t_cesar, t_subst, t_trans, t_chal = st.tabs(["César", "Substitution", "Transposition", "Challenge"])
+t_cesar, t_subst, t_trans, t_chal, t_vig = st.tabs(["César", "Substitution", "Transposition", "Challenge", "Vigenère"])
 
 with t_cesar:
     mode = st.radio("Opération", ["Chiffrer", "Déchiffrer", "Force brute"], horizontal=True, key="m1")
@@ -251,3 +250,32 @@ with t_chal:
                 telegramme("DRAPEAU", "BSD{" + final[:8] + "}", groupes=False)
                 if not sur:
                     st.warning("Résultat peu sûr : vérifie que le texte est lisible.")
+
+with t_vig:
+    mode_v = st.radio("Opération", ["Chiffrer", "Déchiffrer", "Casser"], horizontal=True, key="m6")
+    # Ici on garde espaces et ponctuation (pas de normalisation avec champ())
+    texte_v = st.text_area("Message", key="t6", placeholder="ATTAQUE A L'AUBE")
+    if mode_v != "Casser":
+        cle_v = st.text_input("Clé", key="c6", placeholder="CLE")
+        if st.button("Transmettre", key="b6"):
+            try:
+                res = (vigenere_chiffrer if mode_v == "Chiffrer" else vigenere_dechiffrer)(texte_v, cle_v)
+            except ValueError as e:
+                st.error(str(e))
+            else:
+                telegramme("MESSAGE", res, groupes=False)
+                st.code(res, language=None)
+    else:
+        longueur = st.number_input("Longueur de la clé L", min_value=1, max_value=30, value=3, step=1, key="l6")
+        if st.button("Trouver la clé", key="b7"):
+            try:
+                cle_trouvee = casser_vigenere(texte_v, int(longueur))
+                clair = vigenere_dechiffrer(texte_v, cle_trouvee)
+            except ValueError as e:
+                st.error(str(e))
+            else:
+                telegramme("CLÉ TROUVÉE", cle_trouvee, groupes=False)
+                telegramme("TEXTE CLAIR", clair, groupes=False)
+                st.code(clair, language=None)
+                st.markdown('<div class="legende">1 COLONNE = 1 CÉSAR · LETTRE LA PLUS FRÉQUENTE = E</div>', unsafe_allow_html=True)
+                st.caption("Si le texte n'est pas lisible : texte trop court ou mauvaise longueur L.")

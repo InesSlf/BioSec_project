@@ -1,10 +1,3 @@
-"""Transposition par colonnes (code du binôme, repris et sécurisé).
-
-On écrit le message en lignes sous le mot-clé (dernière ligne complétée par des X),
-on numérote les colonnes dans l'ordre alphabétique des lettres du mot-clé,
-puis on lit chaque colonne de haut en bas dans cet ordre.
-"""
-
 from classiques import valider_message
 
 
