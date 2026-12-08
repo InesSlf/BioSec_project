@@ -1,3 +1,5 @@
+"""CRYPTA — poste de chiffrement (Streamlit).  streamlit run app.py"""
+
 import math
 
 import streamlit as st
@@ -10,6 +12,8 @@ from classiques import (
 from transposition import chiffrer_transposition, dechiffrer_transposition, ordre_colonnes, completer
 from challenge import dechiffrer_couches, NOMS
 from vigenere import vigenere_chiffrer, vigenere_dechiffrer, casser_vigenere
+from rsa import generer_cles, chiffrer_mot, dechiffrer_mot, casser_rsa, lire_nombres
+from empreintes import sha256_texte, sha256_octets, retrouver_mot_de_passe
 
 st.set_page_config(page_title="CRYPTA", page_icon="📟", layout="centered")
 
@@ -170,7 +174,8 @@ def grille(clair: str, mot_cle: str) -> str:
     return f'<table class="grille">{html}</table>'
 
 
-t_cesar, t_subst, t_trans, t_chal, t_vig = st.tabs(["César", "Substitution", "Transposition", "Challenge", "Vigenère"])
+t_cesar, t_subst, t_trans, t_chal, t_vig, t_rsa, t_sha = st.tabs(
+    ["César", "Substitution", "Transposition", "Challenge", "Vigenère", "RSA", "SHA-256"])
 
 with t_cesar:
     mode = st.radio("Opération", ["Chiffrer", "Déchiffrer", "Force brute"], horizontal=True, key="m1")
@@ -279,3 +284,94 @@ with t_vig:
                 st.code(clair, language=None)
                 st.markdown('<div class="legende">1 COLONNE = 1 CÉSAR · LETTRE LA PLUS FRÉQUENTE = E</div>', unsafe_allow_html=True)
                 st.caption("Si le texte n'est pas lisible : texte trop court ou mauvaise longueur L.")
+
+with t_rsa:
+    mode_r = st.radio("Opération", ["Créer les clés", "Chiffrer", "Déchiffrer", "Casser (clé publique)"],
+                      horizontal=True, key="m8")
+    if mode_r == "Créer les clés":
+        c1, c2, c3 = st.columns(3)
+        p = c1.number_input("p (premier)", min_value=2, value=61, step=1, key="p8")
+        q = c2.number_input("q (premier)", min_value=2, value=53, step=1, key="q8")
+        e = c3.number_input("e", min_value=2, value=17, step=1, key="e8")
+        if st.button("Calculer", key="b8"):
+            try:
+                n, phi, d = generer_cles(int(p), int(q), int(e))
+            except ValueError as err:
+                st.error(str(err))
+            else:
+                telegramme("CLÉS", f"N={n} PHI={phi} D={d}", groupes=False)
+                st.caption(f"Clé publique : (n = {n}, e = {int(e)})  ·  clé privée : (n = {n}, d = {d})")
+    elif mode_r == "Chiffrer":
+        mot_r = champ("Mot (A = 0 … Z = 25)", "t8", "BSD")
+        c1, c2 = st.columns(2)
+        n_r = c1.number_input("n", min_value=26, value=55, step=1, key="n8")
+        e_r = c2.number_input("e", min_value=2, value=3, step=1, key="e9")
+        if st.button("Chiffrer le mot", key="b9"):
+            try:
+                nombres = chiffrer_mot(mot_r, int(n_r), int(e_r))
+            except ValueError as err:
+                st.error(str(err))
+            else:
+                telegramme("NOMBRES", " ".join(str(x) for x in nombres), groupes=False)
+    elif mode_r == "Déchiffrer":
+        nb_txt = st.text_input("Nombres (un par lettre)", key="t9", placeholder="1 2 27")
+        c1, c2 = st.columns(2)
+        n_r = c1.number_input("n", min_value=26, value=55, step=1, key="n9")
+        d_r = c2.number_input("d (clé privée)", min_value=1, value=27, step=1, key="d9")
+        if st.button("Déchiffrer", key="b10"):
+            try:
+                mot_clair = dechiffrer_mot(lire_nombres(nb_txt), int(n_r), int(d_r))
+            except ValueError as err:
+                st.error(str(err))
+            else:
+                telegramme("MOT", mot_clair, groupes=False)
+    else:
+        nb_txt = st.text_input("Nombres chiffrés", key="t10")
+        c1, c2 = st.columns(2)
+        n_r = c1.number_input("n (clé publique)", min_value=26, value=55, step=1, key="n10")
+        e_r = c2.number_input("e (clé publique)", min_value=2, value=3, step=1, key="e10")
+        if st.button("Trouver p et q", key="b11"):
+            try:
+                p, q, phi, d, mot_clair = casser_rsa(int(n_r), int(e_r), lire_nombres(nb_txt))
+            except ValueError as err:
+                st.error(str(err))
+            else:
+                telegramme("FACTEURS", f"P={p} Q={q}", groupes=False)
+                st.caption(f"φ = ({p} − 1) × ({q} − 1) = {phi}  ·  d = {d}")
+                telegramme("MOT", mot_clair, groupes=False)
+
+with t_sha:
+    mode_h = st.radio("Opération", ["Texte", "Fichier", "Comparer deux fichiers", "Retrouver un mot de passe"],
+                      horizontal=True, key="m11")
+    if mode_h == "Texte":
+        # Ici le texte est haché tel quel (pas de normalisation)
+        texte_h = st.text_area("Texte", key="t11", placeholder="abc")
+        empreinte = sha256_texte(texte_h)
+        st.code(empreinte, language=None)
+    elif mode_h == "Fichier":
+        f = st.file_uploader("Fichier", key="f1")
+        if f is not None:
+            st.code(sha256_octets(f.getvalue()), language=None)
+    elif mode_h == "Comparer deux fichiers":
+        f1 = st.file_uploader("Fichier 1", key="f2")
+        f2 = st.file_uploader("Fichier 2", key="f3")
+        if f1 is not None and f2 is not None:
+            h1, h2 = sha256_octets(f1.getvalue()), sha256_octets(f2.getvalue())
+            st.code(h1, language=None)
+            st.code(h2, language=None)
+            if h1 == h2:
+                st.success("Fichiers identiques.")
+            else:
+                st.warning("Fichiers différents : l'un des deux a été modifié.")
+    else:
+        cible = st.text_input("Empreinte SHA-256 à retrouver (mot de 4 lettres majuscules)", key="t12")
+        if st.button("Chercher AAAA … ZZZZ", key="b12"):
+            try:
+                trouve = retrouver_mot_de_passe(cible, 4)
+            except ValueError as err:
+                st.error(str(err))
+            else:
+                if trouve is None:
+                    st.warning("Aucun mot de 4 lettres majuscules ne correspond.")
+                else:
+                    telegramme("MOT DE PASSE", trouve, groupes=False)
