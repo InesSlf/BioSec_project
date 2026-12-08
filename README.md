@@ -89,7 +89,7 @@ Exemples du sujet, vérifiés par les tests :
 
 **Limites** : le casseur a besoin d'un texte assez long. Sur un texte court ou avec une clé longue, une colonne contient peu de lettres et son E peut ne pas être la lettre majoritaire, ce qui donne une mauvaise lettre de clé.
 
-**Longueur inconnue** : le casseur ne teste qu'une longueur à la fois. On le lance donc à la main avec L = 2, 3, 4… (jusqu'à 10) et on garde la plus petite longueur qui donne un texte lisible (par exemple L = 4 pour le texte bonus).
+**Longueur inconnue** : le casseur ne teste qu'une longueur à la fois. On le lance donc à la main avec L = 2, 3, 4… (jusqu'à 10) et on garde la plus petite longueur qui donne un texte lisible.
 
 ### RSA jouet
 Aucune bibliothèque RSA et pas de `pow(m, e, n)` : tout est fait avec des boucles et des modulos (`rsa.py`).
@@ -134,19 +134,6 @@ Exemples du sujet, vérifiés par les tests : `abc`, le texte vide et `BSD`.
 - **Fichier** : déposer un fichier pour obtenir son empreinte.
 - **Comparer deux fichiers** : déposer les deux fichiers ; l'outil indique s'ils sont identiques ou modifiés.
 - **Retrouver un mot de passe** : coller l'empreinte d'un mot de 4 lettres majuscules ; l'outil teste AAAA à ZZZZ.
-
-
-## Résultats du challenge
-Obtenus avec l'onglet Vigenère :
-- **Flag Vigenère** : `MBHDTCDN` déchiffré avec la clé `XVLPIN` donne `PGWOLPGS`.
-- **Flag casseur** : texte de clé de longueur 5, le casseur trouve la clé `LXZHQ`.
-- **Bonus (longueur inconnue)** : L = 2 et L = 3 donnent un texte illisible, L = 4 donne du français lisible : la clé est `ENJG`.
-
-## Résultats du challenge (TP 3 · groupe 17)
-Obtenus avec les onglets RSA et SHA-256 :
-- **Flag RSA** : clé privée `n = 17363`, `d = 14647`. Chaque nombre est déchiffré par `m = c^d mod n`, ce qui donne `CHFTUGMN`.
-- **Flag casse RSA** : clé publique `n = 26827`, `e = 13`. L'outil trouve `p = 139` et `q = 193`, puis `φ = 26496` et `d = 12229`, ce qui donne `SDLLHDNE`.
-- **Bonus (mot de passe)** : l'outil teste de `AAAA` à `ZZZZ` et retrouve `WLFK`.
 
 ## Tests
 - `test_classiques.py` : exemples du sujet de la séance 1, allers-retours, validations, force brute, transposition, normalisation, challenge à trois couches.
