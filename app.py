@@ -15,6 +15,14 @@ from vigenere import vigenere_chiffrer, vigenere_dechiffrer, casser_vigenere
 from rsa import generer_cles, chiffrer_mot, dechiffrer_mot, casser_rsa, lire_nombres
 from empreintes import sha256_texte, sha256_octets, retrouver_mot_de_passe
 
+try:                                   # OpenCV est nécessaire seulement pour l'onglet Enquête
+    from enquete import (charger_octets, comparer, coupable, cle_de, extraire_code,
+                         tableau_markdown, SEUIL)
+    from vigenere import vigenere_dechiffrer as _dechiffrer_enquete
+    ENQUETE_OK = True
+except ImportError:
+    ENQUETE_OK = False
+
 st.set_page_config(page_title="CRYPTA", page_icon="📟", layout="centered")
 
 st.markdown("""
@@ -174,8 +182,8 @@ def grille(clair: str, mot_cle: str) -> str:
     return f'<table class="grille">{html}</table>'
 
 
-t_cesar, t_subst, t_trans, t_chal, t_vig, t_rsa, t_sha = st.tabs(
-    ["César", "Substitution", "Transposition", "Challenge", "Vigenère", "RSA", "SHA-256"])
+t_cesar, t_subst, t_trans, t_chal, t_vig, t_rsa, t_sha, t_enq = st.tabs(
+    ["César", "Substitution", "Transposition", "Challenge", "Vigenère", "RSA", "SHA-256", "Enquête"])
 
 with t_cesar:
     mode = st.radio("Opération", ["Chiffrer", "Déchiffrer", "Force brute"], horizontal=True, key="m1")
@@ -375,3 +383,49 @@ with t_sha:
                     st.warning("Aucun mot de 4 lettres majuscules ne correspond.")
                 else:
                     telegramme("MOT DE PASSE", trouve, groupes=False)
+
+with t_enq:
+    if not ENQUETE_OK:
+        st.error("OpenCV n'est pas installé : lancer `pip install -r requirements.txt`.")
+    else:
+        types = ["png", "jpg", "jpeg", "bmp"]
+        trace_f = st.file_uploader("Trace relevée sur la clé", type=types, key="f10")
+        suspects_f = st.file_uploader("Empreintes des suspects (fichiers nommés équipe_CLE, ex. 43_ACACIA.png)",
+                                      type=types, accept_multiple_files=True, key="f11")
+        message_e = st.text_area("Message chiffré (Vigenère)", key="t13")
+        seuil_e = st.number_input("Seuil du score", min_value=0.0, max_value=1.0, value=float(SEUIL),
+                                  step=0.01, key="s13")
+        if st.button("Comparer", key="b13"):
+            if trace_f is None or not suspects_f:
+                st.error("Il faut la trace et au moins une empreinte de suspect.")
+            else:
+                try:
+                    trace_img = charger_octets(trace_f.getvalue(), trace_f.name)
+                    suspects = {}
+                    for f in suspects_f:
+                        suspects[f.name.rsplit(".", 1)[0]] = charger_octets(f.getvalue(), f.name)
+                except ValueError as err:
+                    st.error(str(err))
+                else:
+                    with st.spinner("Comparaison en cours…"):
+                        resultats = comparer(trace_img, suspects)
+                    st.markdown(tableau_markdown(resultats, seuil_e))
+                    nom_c = coupable(resultats, seuil_e)
+                    if nom_c is None:
+                        telegramme("RÉPONSE", "INCONNU", groupes=False)
+                        st.caption("Aucun score ne dépasse le seuil parmi ces suspects. INCONNU n'est la bonne "
+                                   "réponse que si TOUTES les empreintes de la promo ont été comparées.")
+                    else:
+                        cle_c = cle_de(nom_c)
+                        st.success(f"Coupable : {nom_c} (score {resultats[0][1]:.3f}) · clé {cle_c}")
+                        try:
+                            clair_e = _dechiffrer_enquete(message_e, cle_c) if message_e.strip() else ""
+                        except ValueError as err:
+                            st.error(str(err))
+                        else:
+                            if clair_e:
+                                telegramme("TEXTE DÉCHIFFRÉ", clair_e, groupes=False)
+                                code_e = extraire_code(clair_e)
+                                telegramme("CODE", code_e or "introuvable", groupes=False)
+                                if code_e is None:
+                                    st.warning("« LE CODE EST » introuvable : vérifier la clé et le message.")
